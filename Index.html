@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculateur de risque MNQ</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{margin:0;background:#101722;color:#eef3f8;padding:22px}
+main{max-width:520px;margin:0 auto}
+h1{font-size:1.55rem;margin:8px 0}
+p{color:#b9c5d3;line-height:1.45}
+.panel{background:#1b2736;border:1px solid #344357;border-radius:16px;padding:18px;margin:16px 0}
+label{display:block;font-weight:650;margin:14px 0 6px}
+input,select{box-sizing:border-box;width:100%;padding:13px;border-radius:10px;border:1px solid #506176;background:#101722;color:#fff;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.result{background:#101722;border-radius:12px;padding:13px}
+small{display:block;color:#aab8c8;font-size:.82rem}
+strong{display:block;font-size:1.5rem;margin-top:5px}
+.green{color:#70e0a1}
+.warn{color:#ffd27a;font-size:.88rem}
+button{border:0;border-radius:10px;padding:12px 15px;background:#dce8f5;color:#142033;font-weight:700;font-size:1rem;margin-top:14px}
+footer{color:#9eacbd;font-size:.8rem;line-height:1.4}
+</style>
+</head>
+<body><main>
+<h1>Calculateur de risque MNQ</h1>
+<p>Entre ton prix d’entrée et le prix de ton stop placé derrière ta figure des 3 bougies. Le calculateur estime le nombre entier de contrats pour rester sous ton risque maximal.</p>
+<div class="panel">
+<label for="side">Sens du trade</label>
+<select id="side"><option value="long">Achat (long)</option><option value="short">Vente (short)</option></select>
+<div class="grid">
+<div><label for="entry">Prix d’entrée</label><input id="entry" type="number" step="0.25" placeholder="Ex. 26000"></div>
+<div><label for="stop">Prix du Stop Loss</label><input id="stop" type="number" step="0.25" placeholder="Ex. 25990"></div>
+</div>
+<label for="risk">Risque maximal ($)</label><input id="risk" type="number" min="1" step="1" value="450">
+<button id="reset" type="button">Réinitialiser</button>
+<div class="results">
+<div class="result"><small>Distance du stop</small><strong id="points">—</strong><small>points Nasdaq</small></div>
+<div class="result"><small>Distance du stop</small><strong id="ticks">—</strong><small>ticks</small></div>
+<div class="result"><small>Contrats MNQ maximum</small><strong class="green" id="contracts">—</strong><small>arrondi inférieur</small></div>
+<div class="result"><small>Risque estimé</small><strong id="actual">—</strong><small>hors frais et slippage</small></div>
+<div class="result"><small>Objectif à 2R</small><strong id="target">—</strong><small>prix indicatif</small></div>
+<div class="result"><small>Gain brut à 2R</small><strong id="gain">—</strong><small>hors frais et slippage</small></div>
+</div>
+<p class="warn" id="warning">Vérifie que le stop est du bon côté du marché et que le nombre de contrats respecte la limite de ton compte Apex.</p>
+</div>
+<footer>Hypothèses MNQ : 0,25 point par tick et 0,50 $ par tick et par contrat (soit 2 $ par point). Le résultat ne garantit pas une perte maximale exacte : commissions, slippage et exécution peuvent augmenter le risque. N’utilise pas ce calculateur pour le NQ standard.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function money(v){return '$'+v.toFixed(2)}
+function calc(){
+ const e=parseFloat($('entry').value), s=parseFloat($('stop').value), r=parseFloat($('risk').value), side=$('side').value;
+ if(!Number.isFinite(e)||!Number.isFinite(s)||!Number.isFinite(r)||r<=0){['points','ticks','contracts','actual','target','gain'].forEach(x=>$(x).textContent='—');return}
+ const d=Math.abs(e-s), t=Math.round(d/0.25), valid=side==='long'?s<e:s>e;
+ const perContract=t*0.5, n=perContract>0?Math.floor(r/perContract):0, actual=n*perContract;
+ $('points').textContent=d.toFixed(2);
+ $('ticks').textContent=String(t);
+ $('contracts').textContent=n?String(n):'0';
+ $('actual').textContent=money(actual);
+ $('target').textContent=(side==='long'?e+2*d:e-2*d).toFixed(2);
+ $('gain').textContent=money(actual*2);
+ $('warning').textContent=!valid?'Attention : pour un achat, le stop doit être sous l’entrée ; pour une vente, il doit être au-dessus.':n===0?'Avec cette distance de stop, même 1 MNQ dépasse le risque maximal choisi. Réduis le risque par contrat ou ne prends pas ce trade.':'Résultat théorique. Vérifie la limite de contrats Apex et garde une marge pour les frais et le slippage.';
+}
+['entry','stop','risk','side'].forEach(x=>$(x).addEventListener('input',calc));
+$('reset').addEventListener('click',()=>{$('entry').value='';$('stop').value='';$('risk').value='450';$('side').value='long';calc()});
+calc();
+</script></body></html>
